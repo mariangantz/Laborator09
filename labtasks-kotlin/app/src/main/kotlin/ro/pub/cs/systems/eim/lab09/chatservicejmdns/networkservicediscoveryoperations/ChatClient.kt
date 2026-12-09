@@ -80,6 +80,32 @@ class ChatClient(
                 //   - create a Message instance, with the content received and Constants.MESSAGE_TYPE_SENT as message type
                 //   - add the message to the conversationHistory
                 //   - if the ChatConversationFragment is visible (query the FragmentManager for the Constants.FRAGMENT_TAG tag)
+                try {
+                    while (!Thread.currentThread().isInterrupted) {
+                        val content: String? = messageQueue.take()
+                        if (content != null) {
+                            printWriter.println(content)
+                            printWriter.flush()
+
+                            val message = Message(content, Constants.MESSAGE_TYPE_SENT)
+                            conversationHistory.add(message)
+
+                            if (context != null) {
+                                val chatActivity = context as ChatActivity
+                                val fragmentManager: FragmentManager = chatActivity.supportFragmentManager
+                                val fragment: Fragment? = fragmentManager.findFragmentByTag(Constants.FRAGMENT_TAG)
+                                if (fragment is ChatConversationFragment && fragment.isVisible) {
+                                    fragment.appendMessage(message)
+                                }
+                            }
+                        }
+                    }
+                } catch (interruptedException: InterruptedException) {
+                    Log.i(Constants.TAG, "Send Thread interrupted: ${interruptedException.message}")
+                    if (Constants.DEBUG) {
+                        interruptedException.printStackTrace()
+                    }
+                }
             }
 
             Log.i(Constants.TAG, "Send Thread ended")
@@ -104,6 +130,29 @@ class ChatClient(
                 //   - add the message to the conversationHistory
                 //   - if the ChatConversationFragment is visible (query the FragmentManager for the Constants.FRAGMENT_TAG tag)
                 //   append the message to the graphic user interface
+                try {
+                    while (!Thread.currentThread().isInterrupted) {
+                        // end of stream: the other side closed the connection
+                        val content = bufferedReader.readLine() ?: break
+
+                        val message = Message(content, Constants.MESSAGE_TYPE_RECEIVED)
+                        conversationHistory.add(message)
+
+                        if (context != null) {
+                            val chatActivity = context as ChatActivity
+                            val fragmentManager: FragmentManager = chatActivity.supportFragmentManager
+                            val fragment: Fragment? = fragmentManager.findFragmentByTag(Constants.FRAGMENT_TAG)
+                            if (fragment is ChatConversationFragment && fragment.isVisible) {
+                                fragment.appendMessage(message)
+                            }
+                        }
+                    }
+                } catch (ioException: IOException) {
+                    Log.e(Constants.TAG, "An exception has occurred: ${ioException.message}")
+                    if (Constants.DEBUG) {
+                        ioException.printStackTrace()
+                    }
+                }
             }
 
             Log.i(Constants.TAG, "Receive Thread ended")
